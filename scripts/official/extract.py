@@ -19,6 +19,8 @@ import hashlib
 import json
 import re
 import sys
+import gc
+import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,7 +43,6 @@ DEVICE_RATIO = 2
 LETTERS = "ABCD"
 
 warnings: list[str] = []
-
 
 def warn(message: str) -> None:
     warnings.append(message)
@@ -168,10 +169,21 @@ _DRAWINGS: dict[tuple[str, int], list[dict]] = {}
 
 
 def page_drawings(page: fitz.Page) -> list[dict]:
-    """The page's vector drawings (cached; reading them is slow)."""
+    """The page's vector drawings (cached; stripped of heavy curve point lists)."""
     key = (page.parent.name, page.number)
     if key not in _DRAWINGS:
-        _DRAWINGS[key] = page.get_drawings()
+        slim = []
+        for d in page.get_drawings():
+            r = d["rect"]
+            if r.width < 0.2 and r.height < 0.2:
+                continue
+            slim.append({
+                "type": d.get("type"),
+                "rect": r,
+                "width": d.get("width"),
+                "fill": d.get("fill"),
+            })
+        _DRAWINGS[key] = slim
     return _DRAWINGS[key]
 
 
@@ -1149,6 +1161,10 @@ def build_book(n: int, store: AssetStore) -> tuple[list[dict], list[dict]]:
             "modules": [math(module_ids[2]), math(module_ids[3])],
         },
     ]
+    if modules and modules[0] and modules[0][0].segments:
+        modules[0][0].segments[0].page.parent.close()
+    _DRAWINGS.clear()
+    gc.collect()
     return questions, forms
 
 
@@ -1415,7 +1431,9 @@ def bank_math_stem(page: fitz.Page, rect: fitz.Rect, lines: list[Line], store: A
 def build_bank(file: Path, subject: str, store: AssetStore) -> list[dict]:
     doc = fitz.open(file)
     out: list[dict] = []
-    for item in bank_items(doc):
+    for idx, item in enumerate(bank_items(doc), 1):
+        if idx % 25 == 0:
+            print(f"  [{file.name}] {idx} items...", flush=True)
         try:
             first_page, first_region = item.segments[0]
             meta = bank_metadata(first_page, first_region)
@@ -1553,6 +1571,9 @@ def build_bank(file: Path, subject: str, store: AssetStore) -> list[dict]:
             out.append(record)
         except Exception as exc:  # noqa: BLE001 - report and keep going
             warn(f"{file.name} {item.qid}: skipped ({exc})")
+    doc.close()
+    _DRAWINGS.clear()
+    gc.collect()
     return out
 
 
