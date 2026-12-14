@@ -3,8 +3,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Satify — Digital SAT practice that feels like test day",
-    template: "%s · Satify",
+    default: "SIMPrepSAT — Digital SAT practice that feels like test day",
+    template: "%s · SIMPrepSAT",
   },
   description:
     "Take full-length Math, Reading and Writing, and combined SAT practice tests in a realistic test interface, then track your progress with detailed score analytics.",

@@ -2,7 +2,7 @@ import { clsx, type ClassValue } from "clsx";
 
 export const cn = (...inputs: ClassValue[]) => clsx(inputs);
 
-export const SITE_NAME = "Satify";
+export const SITE_NAME = "SIMPrepSAT";
 
 export function formatClock(totalSeconds: number) {
   const s = Math.max(0, Math.floor(totalSeconds));
