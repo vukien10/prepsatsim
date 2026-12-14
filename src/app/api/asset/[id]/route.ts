@@ -1,11 +1,15 @@
 import { publicEnv, serverEnv } from "@/lib/env";
+import { getCurrentUser } from "@/lib/supabase/server";
 
 // Images never change for a given id (the id is a hash of the file), so they
-// are cached in memory here and for a year in the browser.
+// are cached in memory here and privately in the authenticated user's browser.
 const cache = new Map<string, { mime: string; body: Uint8Array<ArrayBuffer> }>();
 const MAX_CACHED = 800;
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/asset/[id]">) {
+  const { user } = await getCurrentUser();
+  if (!user) return new Response("Unauthorized", { status: 401 });
+
   const { id } = await ctx.params;
   if (!/^[0-9a-f]{16,64}$/.test(id)) return new Response("Not found", { status: 404 });
 
@@ -27,7 +31,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/asset/[id]"
   return new Response(asset.body, {
     headers: {
       "Content-Type": asset.mime,
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "private, max-age=31536000, immutable",
     },
   });
 }

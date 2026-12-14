@@ -16,6 +16,7 @@ import type {
 } from "./types";
 
 export type ExamErrorCode =
+  | "UNAUTHORIZED"
   | "DAILY_LIMIT_REACHED"
   | "ATTEMPT_NOT_FOUND"
   | "ATTEMPT_IN_PROGRESS"
@@ -33,6 +34,8 @@ export class ExamError extends Error {
 
   get status() {
     switch (this.code) {
+      case "UNAUTHORIZED":
+        return 401;
       case "DAILY_LIMIT_REACHED":
         return 429;
       case "ATTEMPT_NOT_FOUND":
@@ -66,8 +69,12 @@ const sha256 = (value: string) => createHash("sha256").update(value).digest("hex
  * Resolves who is taking the exam. Signed-in users are identified by their
  * session; guests by a hashed httpOnly cookie plus a salted hash of their IP.
  */
-export async function getExamContext({ ensureGuestCookie = false } = {}) {
+export async function getExamContext({ ensureGuestCookie = false, requireAuth = true } = {}) {
   const [{ supabase, user }, cookieStore, headerList] = await Promise.all([getCurrentUser(), cookies(), headers()]);
+
+  if (requireAuth && !user) {
+    throw new ExamError("UNAUTHORIZED", "Sign in required");
+  }
 
   let guestId = cookieStore.get(GUEST_COOKIE)?.value;
   if (!guestId && ensureGuestCookie) {
@@ -98,7 +105,7 @@ export async function getExamContext({ ensureGuestCookie = false } = {}) {
 }
 
 export async function getUsage(): Promise<UsageStatus> {
-  const ctx = await getExamContext();
+  const ctx = await getExamContext({ requireAuth: false });
   const { data, error } = await ctx.supabase.rpc("usage_status", {
     p_secret: ctx.secret,
     p_guest_key: ctx.guestKey,
